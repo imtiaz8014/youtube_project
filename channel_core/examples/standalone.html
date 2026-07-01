@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  Zero-build preview host for any WW1-series .jsx (no bundler needed).
+  Loads React + Babel from CDN, transpiles the component in-browser, mounts it.
+  Usage: change the data-src below to the .jsx you want to preview, then open this
+  file in a browser (serve the folder over http, e.g. `npx serve`, so the fetch works).
+  The Export button needs html-to-image + video-export.js, both loaded below.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WW1 Segment — preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Bangers&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <style>html,body{margin:0;padding:0;height:100%;background:#0e1116;overflow:hidden}#root{position:absolute;inset:0}</style>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js"></script>
+  <script src="video-export.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <!-- CHANGE THIS to preview a different episode: -->
+  <script type="text/template-src" id="cfg" data-src="ww1-segment-template.jsx" data-global="WW1Segment"></script>
+  <script>
+    (async () => {
+      const cfg = document.getElementById('cfg');
+      const src = cfg.dataset.src, globalName = cfg.dataset.global;
+      const code = await (await fetch(src)).text();
+      // strip the module.exports tail (browser has no `module`)
+      const out = Babel.transform(code, { presets: ['react'], filename: src }).code;
+      const fn = new Function('React', 'ReactDOM', out + '\nreturn window.' + globalName + ';');
+      const Comp = fn(window.React, window.ReactDOM);
+      ReactDOM.createRoot(document.getElementById('root')).render(window.React.createElement(Comp));
+    })();
+  </script>
+</body>
+</html>

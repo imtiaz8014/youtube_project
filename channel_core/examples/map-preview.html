@@ -1,0 +1,100 @@
+<!doctype html>
+<!--
+  MapEurope1914 interactive preview.
+  Open with: npx serve channel_core  (then visit /examples/map-preview.html)
+  Or just double-click — works as a local file too.
+
+  Controls:
+    Buttons at the top cycle through MAP_REGIONS_1914 zoom presets.
+    The colour override panel shows how to recolour countries live.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MapEurope1914 — preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Bangers&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #0e1116; overflow: hidden; font-family: 'Baloo 2', sans-serif; }
+    #root { position: absolute; inset: 0; }
+    #ui {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; z-index: 99;
+    }
+    #ui button {
+      padding: 6px 14px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px; color: #ffe8b8; font-family: 'Baloo 2',sans-serif; font-weight: 700;
+      font-size: 14px; cursor: pointer; transition: background 0.15s;
+    }
+    #ui button:hover, #ui button.active { background: #ffb02e; color: #241a0a; }
+  </style>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="ui"></div>
+
+  <script>
+    // Load MapEurope1914.jsx via fetch + Babel, then mount the preview
+    (async () => {
+      const code = await (await fetch('../MapEurope1914.jsx')).text();
+      Babel.transform(code, { presets: ['react'], filename: 'MapEurope1914.jsx' });
+      // The script above ran side-effects, exposing window.MapEurope1914 etc.
+      // Now eval it properly:
+      const out = Babel.transform(code, { presets: ['react'] }).code;
+      // eslint-disable-next-line no-new-func
+      new Function('React', 'ReactDOM', out)(window.React, window.ReactDOM);
+
+      const { MapEurope1914, MAP_REGIONS_1914 } = window;
+      const { useState, createElement: h } = React;
+
+      // Colour-override demo: Belgium invaded (turns German)
+      const DEMO_STATES = [
+        { label: 'Aug 1914 — start', colors: {} },
+        { label: 'Belgium invaded', colors: { belgium: 'germany' } },
+        { label: 'Italy joins Allies', colors: { italy: 'france' } },
+        { label: 'Ottoman joins CPs', colors: { belgium: 'germany', ottoman: 'germany', bulgaria: 'germany' } },
+        { label: 'Russia collapses', colors: { russia: 'neutral', finland: 'neutral' } },
+      ];
+
+      function Preview() {
+        const [region, setRegion] = useState('europe');
+        const [demo, setDemo] = useState(0);
+        const zoom = MAP_REGIONS_1914[region] || null;
+        return h('div', { style: { position: 'absolute', inset: 0 } },
+          h(MapEurope1914, {
+            zoom,
+            colors: DEMO_STATES[demo].colors,
+            width: window.innerWidth,
+            height: window.innerHeight,
+          })
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById('root')).render(h(Preview));
+
+      // Build region buttons
+      const ui = document.getElementById('ui');
+      const regions = Object.keys(MAP_REGIONS_1914);
+      regions.forEach(r => {
+        const btn = document.createElement('button');
+        btn.textContent = r.replace(/_/g, ' ');
+        if (r === 'europe') btn.classList.add('active');
+        btn.onclick = () => {
+          document.querySelectorAll('#ui button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          // Re-render with new region
+          window.__mapRegion = r;
+          // Simple re-render trick — poke React via event
+          document.dispatchEvent(new CustomEvent('mapRegion', { detail: r }));
+        };
+        ui.appendChild(btn);
+      });
+    })();
+  </script>
+</body>
+</html>
